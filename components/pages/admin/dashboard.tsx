@@ -7,6 +7,7 @@ import Layout from "./layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createAdminUser, getAllAdminUsers, getDonationsByDonor, updateAdminUser } from "@/services/adminServices";
+import { updateDonationStatus } from "@/services/volunteerServices";
 import { queryKeys } from "@/services/queries/queryKeys";
 
 interface AdminUser {
@@ -17,22 +18,6 @@ interface AdminUser {
   role: string;
   status: string;
   verified: boolean;
-  createdAt: string;
-}
-
-interface DonationHistoryItem {
-  _id: string;
-  foodType: string;
-  itemName: string;
-  quantity: string;
-  expiryWindow: string;
-  pickupLocation: string;
-  photoUrl?: string | null;
-  description: string;
-  donorId: string;
-  donorName: string;
-  donorEmail: string;
-  status: string;
   createdAt: string;
 }
 
@@ -121,6 +106,7 @@ export default function UsersPage() {
   });
   const fetchError = usersError?.message ?? null;
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [donationHistoryPage, setDonationHistoryPage] = useState(1);
   const {
     data: userDonations = [],
     isLoading: historyLoading,
@@ -146,6 +132,14 @@ export default function UsersPage() {
       updateAdminUser(userId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.users });
+    },
+  });
+  const verifyDonationMutation = useMutation({
+    mutationFn: (donationId: string) => updateDonationStatus(donationId, "Verified"),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.donations.byDonor(selectedUser?._id ?? ""),
+      });
     },
   });
 
@@ -178,8 +172,18 @@ export default function UsersPage() {
       .some((value) => value.toLowerCase().includes(query));
   });
 
-  const openUserDetails = (user: AdminUser) => setSelectedUser(user);
+  const openUserDetails = (user: AdminUser) => {
+    setDonationHistoryPage(1);
+    setSelectedUser(user);
+  };
   const closeUserDetails = () => setSelectedUser(null);
+  const donationsPerPage = 5;
+  const donationHistoryPages = Math.ceil(userDonations.length / donationsPerPage);
+  const currentDonationHistoryPage = Math.min(donationHistoryPage, Math.max(donationHistoryPages, 1));
+  const visibleUserDonations = userDonations.slice(
+    (currentDonationHistoryPage - 1) * donationsPerPage,
+    currentDonationHistoryPage * donationsPerPage,
+  );
 
   const updateStatus = async (userId: string, status: string, verified: boolean) => {
     try {
@@ -357,7 +361,7 @@ export default function UsersPage() {
             <button className="p-1.5 rounded-md hover:bg-slate-100 disabled:opacity-40" disabled>
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button className="w-7 h-7 rounded-md bg-emerald-600 text-white font-medium">1</button>
+            <button className="w-7 h-7 rounded-md bg-indigo-600 text-white font-medium">1</button>
             <button className="w-7 h-7 rounded-md hover:bg-slate-100 text-slate-500">2</button>
             <button className="w-7 h-7 rounded-md hover:bg-slate-100 text-slate-500">3</button>
             <button className="p-1.5 rounded-md hover:bg-slate-100">
@@ -394,7 +398,7 @@ export default function UsersPage() {
                   <input
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                     placeholder="Full name"
                   />
                 </label>
@@ -403,7 +407,7 @@ export default function UsersPage() {
                   <input
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                     placeholder="Email address"
                   />
                 </label>
@@ -415,7 +419,7 @@ export default function UsersPage() {
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                     placeholder="Password"
                   />
                 </label>
@@ -424,7 +428,7 @@ export default function UsersPage() {
                   <select
                     value={newRole}
                     onChange={(e) => setNewRole(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option>User</option>
                     <option>Volunteer</option>
@@ -438,7 +442,7 @@ export default function UsersPage() {
                   <select
                     value={newStatus}
                     onChange={(e) => setNewStatus(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option>Pending</option>
                     <option>Active</option>
@@ -451,7 +455,7 @@ export default function UsersPage() {
                   <select
                     value={newVerified ? "Verified" : "Unverified"}
                     onChange={(e) => setNewVerified(e.target.value === "Verified")}
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                   >
                     <option>Unverified</option>
                     <option>Verified</option>
@@ -488,13 +492,13 @@ export default function UsersPage() {
                       setNewRole("User");
                       setNewStatus("Pending");
                       setNewVerified(false);
-                    } catch (error: any) {
-                      setAddUserError(error?.message ?? "Unable to create user.");
+                    } catch (error: unknown) {
+                      setAddUserError(error instanceof Error ? error.message : "Unable to create user.");
                     } finally {
                       setCreatingUser(false);
                     }
                   }}
-                  className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
+                  className="rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
                 >
                   {creatingUser ? "Creating..." : "Create User"}
                 </button>
@@ -516,7 +520,7 @@ export default function UsersPage() {
 
       {selectedUser ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-3xl rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
               <div>
                 <div className="text-lg font-semibold text-slate-900">{selectedUser.name}</div>
@@ -534,7 +538,7 @@ export default function UsersPage() {
               </button>
             </div>
 
-            <div className="space-y-6 px-6 py-5">
+            <div className="space-y-6 overflow-y-auto px-6 py-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-sm font-semibold text-slate-700">Donation History</div>
@@ -544,7 +548,7 @@ export default function UsersPage() {
                   <button
                     type="button"
                     onClick={handleApprove}
-                    className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                    className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                   >
                     Approve
                   </button>
@@ -568,6 +572,11 @@ export default function UsersPage() {
               </div>
 
               <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
+                {verifyDonationMutation.isError && (
+                  <p role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+                    {verifyDonationMutation.error.message}
+                  </p>
+                )}
                 {historyLoading ? (
                   <p className="text-sm text-slate-500">Loading donation history...</p>
                 ) : historyError ? (
@@ -575,8 +584,8 @@ export default function UsersPage() {
                 ) : userDonations.length === 0 ? (
                   <p className="text-sm text-slate-500">No donation history found for this user.</p>
                 ) : (
-                  <div className="space-y-4">
-                    {userDonations.map((donation) => (
+                  <div className="max-h-[52vh] space-y-4 overflow-y-auto pr-2">
+                    {visibleUserDonations.map((donation) => (
                       <div key={donation._id} className="rounded-3xl border border-slate-200 bg-white p-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div>
@@ -591,9 +600,57 @@ export default function UsersPage() {
                           <span>{donation.expiryWindow}</span>
                           <span>Status: {donation.status}</span>
                         </div>
+                        {donation.status === "Available" && (
+                          <button
+                            type="button"
+                            onClick={() => verifyDonationMutation.mutate(donation._id)}
+                            disabled={verifyDonationMutation.isPending}
+                            className="mt-3 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          >
+                            {verifyDonationMutation.isPending && verifyDonationMutation.variables === donation._id
+                              ? "Verifying…"
+                              : "Verify donation"}
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
+                )}
+                {!historyLoading && !historyError && donationHistoryPages > 1 && (
+                  <nav aria-label="User donation history pages" className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDonationHistoryPage((value) => Math.max(1, value - 1))}
+                      disabled={currentDonationHistoryPage === 1}
+                      aria-label="Previous page"
+                      className="rounded-lg border border-slate-200 p-2 text-slate-600 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    {Array.from({ length: donationHistoryPages }, (_, index) => index + 1).map((pageNumber) => (
+                      <button
+                        key={pageNumber}
+                        type="button"
+                        onClick={() => setDonationHistoryPage(pageNumber)}
+                        aria-label={`Go to page ${pageNumber}`}
+                        aria-current={pageNumber === currentDonationHistoryPage ? "page" : undefined}
+                        className={`h-8 min-w-8 rounded-lg px-2 text-xs font-semibold ${
+                          pageNumber === currentDonationHistoryPage ? "bg-indigo-600 text-white" : "border border-slate-200 text-slate-600 hover:bg-indigo-50"
+                        }`}
+                      >
+                        {pageNumber}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setDonationHistoryPage((value) => Math.min(donationHistoryPages, value + 1))}
+                      disabled={currentDonationHistoryPage === donationHistoryPages}
+                      aria-label="Next page"
+                      className="rounded-lg border border-slate-200 p-2 text-slate-600 disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </nav>
                 )}
               </div>
             </div>
@@ -606,20 +663,20 @@ export default function UsersPage() {
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="text-xs text-slate-400 uppercase tracking-wide mb-2">Total Users</div>
           <div className="text-3xl font-semibold text-slate-800">1,284</div>
-          <div className="text-xs text-emerald-600 mt-1">↗ +12% this month</div>
+          <div className="text-xs text-indigo-600 mt-1">↗ +12% this month</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="text-xs text-slate-400 uppercase tracking-wide mb-2">Active Donors</div>
           <div className="text-3xl font-semibold text-slate-800">342</div>
           <div className="text-xs text-slate-400 mt-1">ⓘ Stable growth</div>
         </div>
-        <div className="bg-emerald-600 rounded-xl p-5 flex items-center justify-between text-white">
+        <div className="bg-indigo-600 rounded-xl p-5 flex items-center justify-between text-white">
           <div>
             <div className="text-sm font-semibold mb-1">Pending Verifications</div>
-            <p className="text-xs text-emerald-50/90 max-w-55 mb-3">
+            <p className="text-xs text-indigo-50/90 max-w-55 mb-3">
               There are 14 shelter organizations waiting for documentation review.
             </p>
-            <button className="bg-emerald-800/40 hover:bg-emerald-800/60 transition-colors text-white text-xs font-medium rounded-lg px-3 py-2">
+            <button className="bg-indigo-800/40 hover:bg-indigo-800/60 transition-colors text-white text-xs font-medium rounded-lg px-3 py-2">
               Review Requests
             </button>
           </div>

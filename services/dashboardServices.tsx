@@ -2,6 +2,22 @@ import { NearbyDonation } from "@/types/dashboardTypes";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
+export interface DonationPayload {
+  foodType: string;
+  itemName: string;
+  quantity: string;
+  expiryWindow: string;
+  pickupLocation: string;
+  description: string;
+  photoUrl: string | null;
+}
+
+export interface PickupLocationSuggestion {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
 // --- API Helper Functions ---
 export const fetchNearbyDonations = async (): Promise<NearbyDonation[]> => {
   const response = await fetch(`${API_URL}/api/donations/nearby`);
@@ -9,24 +25,36 @@ export const fetchNearbyDonations = async (): Promise<NearbyDonation[]> => {
   const data = await response.json();
   return data.donations || [];
 };
-export const createDonation = async (payload: any) => {
-  const token = typeof window !== "undefined" ? localStorage.getItem("authToken") : null;
-
+export const createDonation = async (payload: DonationPayload) => {
   const response = await fetch(`${API_URL}/api/donations/create`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    credentials: "include",
     body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
-    const errData = await response.json().catch(() => null);
-    throw new Error(errData?.message || "Failed to create donation");
+    const errData = await response.json();
+    throw new Error(errData.message || "Failed to create donation");
   }
 
   return response.json();
+};
+
+export const suggestPickupLocations = async (
+  query: string,
+  signal?: AbortSignal,
+): Promise<PickupLocationSuggestion[]> => {
+  const params = new URLSearchParams({ q: query });
+  const response = await fetch(`${API_URL}/api/donations/locations/suggest?${params}`, { signal });
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.message || "Unable to check this location");
+  }
+  const data = await response.json();
+  return data.locations ?? [];
 };
 
 export const getDonationCount = async (): Promise<number> => {

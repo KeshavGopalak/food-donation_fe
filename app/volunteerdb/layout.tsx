@@ -10,12 +10,7 @@ import {
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-
-const deleteLocalStorageItem = (key: string) => {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(key);
-  }
-};
+import { authService } from "@/services/authServices";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -23,11 +18,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isChecking, setIsChecking] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
 
-  const handleLogout = () => {
-    deleteLocalStorageItem('user');
-    deleteLocalStorageItem('authToken');
-    document.cookie = 'session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
-    document.cookie = 'session_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+  const handleLogout = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    try {
+      await authService.logout();
+    } catch (error) {
+      console.error("Unable to complete server logout:", error);
+    } finally {
+      router.replace("/login");
+    }
   };
 
   useEffect(() => {
@@ -112,10 +111,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <span className="h-2 w-2 rounded-full bg-lime-300 shadow-[0_0_0_4px_rgba(190,242,100,0.12)]" />
             Available to help
           </div>
-          <Link href="/" onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-2xl text-red-200 text-sm hover:bg-white/10 transition-colors">
+          <button type="button" onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-2xl text-red-200 text-sm hover:bg-white/10 transition-colors">
             <LogOut className="w-4 h-4" />
             Logout
-          </Link>
+          </button>
         </div>
       </aside>
 

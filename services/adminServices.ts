@@ -64,6 +64,22 @@ export async function getDonationsByDonor(donorId: string): Promise<DonationHist
   return data.donations ?? [];
 }
 
+export async function getAllAdminDonations(): Promise<DonationHistoryItem[]> {
+  const response = await fetch(`${API_BASE_URL}/api/donations/all`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to fetch donations: ${response.status} ${errorText}`);
+  }
+
+  const data = await response.json();
+  return data.donations ?? [];
+}
+
 export interface CreateAdminUserPayload {
   name: string;
   email: string;

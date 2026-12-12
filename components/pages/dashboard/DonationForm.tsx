@@ -11,19 +11,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
-import {
-  Bell,
-  HelpCircle,
-  LayoutGrid,
-  LogOut,
-  Plus,
-  Search,
-  Table2,
-  UtensilsCrossed,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CurrentUser } from "@/types/dashboardTypes";
-import { fetchNearbyDonations, createDonation } from "@/services/dashboardServices";
+import { fetchNearbyDonations, createDonation, suggestPickupLocations, type PickupLocationSuggestion } from "@/services/dashboardServices";
 import { items } from "@/Constants/Dashboard";
 
 export default function DonationForm() {
@@ -41,6 +31,10 @@ export default function DonationForm() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [userLoading, setUserLoading] = useState(true);
+  const [locationSuggestions, setLocationSuggestions] = useState<PickupLocationSuggestion[]>([]);
+  const [locationLookupError, setLocationLookupError] = useState<string | null>(null);
+  const [locationSearchCompleted, setLocationSearchCompleted] = useState<string | null>(null);
+  const [nearbyPage, setNearbyPage] = useState(1);
 
   // Fetch logged-in user on mount
   useEffect(() => {
@@ -48,18 +42,52 @@ export default function DonationForm() {
       const userdata = localStorage.getItem("user");
       if (userdata) {
         const user = JSON.parse(userdata);
-        setCurrentUser({
-          id: user._id,
+        queueMicrotask(() => setCurrentUser({
+          id: user._id ?? user.id,
           name: user.name,
           email: user.email,
-        });
+        }));
+      } else {
+        queueMicrotask(() => setCurrentUser(null));
       }
     } catch (err) {
       console.error("Error fetching current user:", err);
+      queueMicrotask(() => setCurrentUser(null));
     } finally {
-      setUserLoading(false);
+      queueMicrotask(() => setUserLoading(false));
     }
   }, []);
+
+  useEffect(() => {
+    const query = formData.pickupLocation.trim();
+    if (query.length < 3) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setLocationSearchCompleted(null);
+      setLocationLookupError(null);
+      suggestPickupLocations(query, controller.signal)
+        .then((locations) => {
+          setLocationSuggestions(locations);
+          setLocationSearchCompleted(query);
+        })
+        .catch((error: Error) => {
+          if (!controller.signal.aborted) {
+            setLocationSuggestions([]);
+            setLocationLookupError(error.message);
+            setLocationSearchCompleted(query);
+          }
+        });
+    }, 450);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [formData.pickupLocation]);
+  const locationLookupLoading = formData.pickupLocation.trim().length >= 3 &&
+    locationSearchCompleted !== formData.pickupLocation.trim();
+  const locationSearchIsCurrent = locationSearchCompleted === formData.pickupLocation.trim();
 
   // --- TanStack Query: Fetch Nearby Food ---
   const {
@@ -70,6 +98,10 @@ export default function DonationForm() {
     queryKey: ["nearbyDonations"],
     queryFn: fetchNearbyDonations,
   });
+  const nearbyPerPage = 3;
+  const totalNearbyPages = Math.ceil(nearby.length / nearbyPerPage);
+  const currentNearbyPage = Math.min(nearbyPage, Math.max(totalNearbyPages, 1));
+  const visibleNearby = nearby.slice((currentNearbyPage - 1) * nearbyPerPage, currentNearbyPage * nearbyPerPage);
 
   // --- TanStack Query: Create Donation Mutation ---
   const postDonationMutation = useMutation({
@@ -306,6 +338,38 @@ export default function DonationForm() {
                         required
                       />
                     </div>
+                    <p className="mt-2 text-xs text-gray-500">
+                      Location names are checked with OpenStreetMap Photon to verify the place and coordinates.
+                    </p>
+                    {locationLookupLoading && (
+                      <p role="status" className="mt-2 text-xs text-gray-500">Checking location...</p>
+                    )}
+                    {locationSearchIsCurrent && locationSuggestions[0] &&
+                      locationSuggestions[0].label.trim().toLowerCase() !== formData.pickupLocation.trim().toLowerCase() && (
+                      <div className="mt-2 text-xs text-emerald-800">
+                        <span className="font-medium">Did you mean: </span>
+                        <button
+                          type="button"
+                          onClick={() => setFormData((previous) => ({
+                            ...previous,
+                            pickupLocation: locationSuggestions[0].label,
+                          }))}
+                          className="font-semibold underline decoration-emerald-300 underline-offset-2 hover:text-emerald-950"
+                        >
+                          {locationSuggestions[0].label}?
+                        </button>
+                      </div>
+                    )}
+                    {locationSearchIsCurrent && locationSuggestions[0] &&
+                      locationSuggestions[0].label.trim().toLowerCase() === formData.pickupLocation.trim().toLowerCase() && (
+                        <p role="status" className="mt-2 text-xs text-emerald-700">Location verified.</p>
+                      )}
+                    {locationSearchIsCurrent && locationLookupError && (
+                      <p role="alert" className="mt-2 text-xs text-rose-700">{locationLookupError}</p>
+                    )}
+                    {locationSearchIsCurrent && !locationLookupError && formData.pickupLocation.trim().length >= 3 && locationSuggestions.length === 0 && (
+                      <p className="mt-2 text-xs text-amber-700">No real place found yet. Check the spelling and try again.</p>
+                    )}
                   </div>
 
                   {/* Description */}
@@ -454,7 +518,7 @@ export default function DonationForm() {
                       Failed to load nearby items.
                     </div>
                   ) : nearby.length > 0 ? (
-                    nearby.slice(0, 3).map((item) => (
+                    visibleNearby.map((item) => (
                       <div
                         key={item._id}
                         className="border border-emerald-100 rounded-2xl p-3 bg-emerald-50/30 shadow-sm hover:shadow-md transition-shadow"
@@ -491,6 +555,42 @@ export default function DonationForm() {
                     </div>
                   )}
                 </div>
+                {!isNearbyLoading && !isNearbyError && totalNearbyPages > 1 && (
+                  <nav aria-label="Nearby donation pages" className="mt-4 flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNearbyPage((value) => Math.max(1, value - 1))}
+                      disabled={currentNearbyPage === 1}
+                      aria-label="Previous page"
+                      className="rounded-lg border border-emerald-100 p-2 text-slate-600 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    {Array.from({ length: totalNearbyPages }, (_, index) => index + 1).map((pageNumber) => (
+                      <button
+                        key={pageNumber}
+                        type="button"
+                        onClick={() => setNearbyPage(pageNumber)}
+                        aria-label={`Go to page ${pageNumber}`}
+                        aria-current={pageNumber === currentNearbyPage ? "page" : undefined}
+                        className={`h-8 min-w-8 rounded-lg px-2 text-xs font-semibold ${
+                          pageNumber === currentNearbyPage ? "bg-emerald-700 text-white" : "border border-emerald-100 text-slate-600 hover:bg-emerald-50"
+                        }`}
+                      >
+                        {pageNumber}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setNearbyPage((value) => Math.min(totalNearbyPages, value + 1))}
+                      disabled={currentNearbyPage === totalNearbyPages}
+                      aria-label="Next page"
+                      className="rounded-lg border border-emerald-100 p-2 text-slate-600 disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </nav>
+                )}
 
                 <div className="mt-6 text-center">
                   <button

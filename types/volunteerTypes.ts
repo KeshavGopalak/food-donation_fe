@@ -5,6 +5,7 @@ export interface BackendDonation {
   quantity: string;
   expiryWindow: string;
   pickupLocation: string;
+  pickupCoordinates?: { lat: number; lng: number };
   photoUrl?: string | null;
   description: string;
   donorId: string;
@@ -12,4 +13,5 @@ export interface BackendDonation {
   donorEmail: string;
   status: string;
   createdAt: string;
+  volunteerId?: string | null;
 }

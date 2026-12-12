@@ -26,7 +26,18 @@ export const authService = {
       const message = response && typeof response === "object" && response !== null && "data" in response && response.data && typeof response.data === "object" && "message" in response.data ? String(response.data.message) : "Registration failed";
       throw new Error(message);
     }
-  }
+  },
+  logout: async (): Promise<void> => {
+    try {
+      await api.post(`${API_BASE_URL}/api/auth/logout`, {}, { withCredentials: true });
+    } finally {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("user");
+        localStorage.removeItem("authToken");
+        document.cookie = "session_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+      }
+    }
+  },
 };
 
 export async function updateProfile(profile: { name?: string; email?: string; avatar?: string }) {
