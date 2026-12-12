@@ -13,12 +13,7 @@ import {
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-
-const deleteLocalStorageItem = (key: string) => {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(key);
-  }
-};
+import { authService } from "@/services/authServices";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -26,11 +21,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isChecking, setIsChecking] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
 
-  const handleLogout = () => {
-    deleteLocalStorageItem('user');
-    deleteLocalStorageItem('authToken');
-    document.cookie = 'session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
-    document.cookie = 'session_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+  const handleLogout = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    try {
+      await authService.logout();
+    } catch (error) {
+      console.error("Unable to complete server logout:", error);
+    } finally {
+      router.replace("/login");
+    }
   };
 
   useEffect(() => {
@@ -118,10 +117,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <HelpCircle className="w-4 h-4" />
             Help Center
           </a>
-          <Link href="/" onClick={handleLogout} className="flex items-center gap-3 px-3 py-2 text-red-400 text-sm">
+          <button type="button" onClick={handleLogout} className="flex items-center gap-3 px-3 py-2 text-red-400 text-sm">
             <LogOut className="w-4 h-4" />
             Logout
-          </Link>
+          </button>
         </div>
       </aside>
 

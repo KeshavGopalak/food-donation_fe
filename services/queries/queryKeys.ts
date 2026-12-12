@@ -1,6 +1,7 @@
 export const queryKeys = {
   admin: {
     users: ["admin", "users"] as const,
+    donations: ["admin", "donations"] as const,
   },
   donations: {
     all: ["donations"] as const,

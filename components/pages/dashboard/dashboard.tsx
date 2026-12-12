@@ -4,31 +4,78 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
-  UtensilsCrossed,
-  LayoutGrid,
-  Table2,
-  Plus,
-  HelpCircle,
-  LogOut,
-  Search,
-  Bell,
   Truck,
   Soup,
   Building2,
-  TrendingUp,
   Recycle,
   Croissant,
   ChartColumn,
-  MessageSquare,
-  ArrowRight
+  ArrowRight,
+  MapPin,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
-import { getDonationCount } from '@/services/dashboardServices';
+import { getDonationsByDonor } from '@/services/volunteerServices';
 import { queryKeys } from '@/services/queries/queryKeys';
+import type { BackendDonation } from '@/types/volunteerTypes';
+
+function trackingStage(status: string) {
+  switch (status) {
+    case "Verified": return 1;
+    case "Pending Pickup": return 2;
+    case "Completed": return 3;
+    default: return 0;
+  }
+}
+
+function trackingLabel(status: string) {
+  switch (status) {
+    case "Verified": return "Admin verified";
+    case "Pending Pickup": return "Volunteer accepted";
+    case "Completed": return "Delivered to shelter";
+    case "Expired": return "Expired";
+    default: return "Awaiting admin verification";
+  }
+}
+
 export default function Dashboard() {
-  const { data: donationCount = 0 } = useQuery({
-    queryKey: queryKeys.donations.count,
-    queryFn: getDonationCount,
+  const [donorId, setDonorId] = React.useState<string | null>(null);
+  const [donationPage, setDonationPage] = React.useState(1);
+
+  React.useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const savedUser = localStorage.getItem("user");
+        const user = savedUser ? JSON.parse(savedUser) : null;
+        setDonorId(user?._id ?? user?.id ?? null);
+      } catch (error) {
+        console.error("Unable to read the signed-in user:", error);
+      }
+    });
+  }, []);
+
+  const {
+    data: donations = [],
+    isLoading: donationsLoading,
+    error: donationsError,
+  } = useQuery<BackendDonation[]>({
+    queryKey: queryKeys.donations.byDonor(donorId ?? ""),
+    queryFn: () => {
+      if (!donorId) throw new Error("A signed-in donor is required");
+      return getDonationsByDonor(donorId);
+    },
+    enabled: Boolean(donorId),
   });
+  const activeDonationCount = donations.filter((donation) =>
+    ["Available", "Verified", "Pending Pickup"].includes(donation.status),
+  ).length;
+  const donationsPerPage = 5;
+  const totalDonationPages = Math.ceil(donations.length / donationsPerPage);
+  const currentDonationPage = Math.min(donationPage, Math.max(totalDonationPages, 1));
+  const visibleDonations = donations.slice(
+    (currentDonationPage - 1) * donationsPerPage,
+    currentDonationPage * donationsPerPage,
+  );
 
   return (
     <div className="min-h-screen bg-emerald-50/40 flex font-sans text-slate-900">
@@ -48,10 +95,10 @@ export default function Dashboard() {
                   <Truck className="w-4 h-4 text-emerald-600" />
                 </div>
               </div>
-              <div className="text-3xl font-bold text-gray-900 mb-1">{donationCount}</div>
+              <div className="text-3xl font-bold text-gray-900 mb-1">{activeDonationCount}</div>
               <div className="flex items-center gap-1 text-xs text-emerald-600 font-semibold">
-                <TrendingUp className="w-3 h-3" />
-                +1 since yesterday
+                <Truck className="w-3 h-3" />
+                Live status from your donations
               </div>
             </div>
 
@@ -87,10 +134,10 @@ export default function Dashboard() {
                 <p className="text-sm text-emerald-50 leading-relaxed mb-5">
                   Submit your excess inventory and our logistics team will handle the rest.
                 </p>
-                <button className="bg-white text-emerald-700 text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:bg-emerald-50 transition-colors shadow-sm">
+                <Link href="/userdb/donations" className="bg-white text-emerald-700 text-sm font-semibold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:bg-emerald-50 transition-colors shadow-sm">
                   Donate Food
                   <ArrowRight className="w-4 h-4" />
-                </button>
+                </Link>
               </div>
 
               <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-sm shadow-emerald-950/5">
@@ -118,88 +165,99 @@ export default function Dashboard() {
             <div className="lg:col-span-2">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base font-semibold text-gray-900">Live Trackings</h3>
-                <a href="#" className="text-sm text-emerald-600 font-medium hover:underline">
+                <Link href="/userdb/donations" className="text-sm text-emerald-600 font-medium hover:underline">
                   View all history
-                </a>
+                </Link>
               </div>
 
               <div className="flex flex-col gap-4">
-                {/* Tracking 1 */}
-                <div className="bg-white rounded-2xl border border-emerald-100 p-5 shadow-sm shadow-emerald-950/5">
-                  <div className="flex items-start justify-between mb-4 gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-                        <ChartColumn className="w-5 h-5 text-blue-600" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-gray-900 text-sm truncate">
-                          Assorted Pastries & Bread
+                {donationsLoading && (
+                  <div className="rounded-2xl border border-emerald-100 bg-white p-5 text-sm text-gray-500">
+                    Loading your donation progress…
+                  </div>
+                )}
+                {donationsError && (
+                  <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+                    {donationsError.message}
+                  </div>
+                )}
+                {!donationsLoading && !donationsError && donations.length === 0 && (
+                  <div className="rounded-2xl border border-dashed border-emerald-200 bg-white p-6 text-sm text-gray-500">
+                    Your donations and their four-step progress will appear here.
+                  </div>
+                )}
+                {visibleDonations.map((donation) => {
+                  const step = trackingStage(donation.status);
+                  return (
+                    <article key={donation._id} className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm shadow-emerald-950/5">
+                      <div className="mb-4 flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100">
+                            <ChartColumn className="h-5 w-5 text-emerald-700" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-gray-900">{donation.itemName}</div>
+                            <div className="text-xs text-gray-400">{donation.foodType} · {donation.quantity}</div>
+                          </div>
                         </div>
-                        <div className="text-xs text-gray-400">Batch #VO-294 · 15.5kg</div>
+                        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
+                          {trackingLabel(donation.status)}
+                        </span>
                       </div>
-                    </div>
-                    <span className="flex items-center gap-1.5 bg-emerald-100 text-emerald-700 text-xs font-medium px-2.5 py-1 rounded-full shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      Volunteer Assigned
-                    </span>
-                  </div>
-
-                  <div className="h-1.5 bg-gray-100 rounded-full mb-2 overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: '72%' }} />
-                  </div>
-                  <div className="flex justify-between text-xs mb-4">
-                    <span className="text-gray-900 font-medium">Posted</span>
-                    <span className="text-gray-900 font-medium">Matched</span>
-                    <span className="text-gray-400">Pickup</span>
-                    <span className="text-gray-400">Delivered</span>
-                  </div>
-
-                  <div className="border-t border-gray-100 pt-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-linear-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-xs font-semibold">
-                        MC
+                      <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                        <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${((step + 1) / 4) * 100}%` }} />
                       </div>
-                      <span className="text-xs text-gray-500">Marcus Chen · ETA 12 mins</span>
-                    </div>
-                    <MessageSquare className="w-4 h-4 text-gray-300" />
-                  </div>
-                </div>
-
-                {/* Tracking 2 */}
-                <div className="bg-white rounded-2xl border border-amber-100 p-5 shadow-sm shadow-amber-950/5">
-                  <div className="flex items-start justify-between mb-4 gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
-                        <Soup className="w-5 h-5 text-amber-600" />
+                      <div className="grid grid-cols-4 gap-1 text-[10px] sm:text-xs">
+                        {["Posted", "Admin verified", "Volunteer accepted", "At shelter"].map((stage, index) => (
+                          <span key={stage} className={index <= step ? "font-semibold text-emerald-800" : "text-gray-400"}>
+                            {stage}
+                          </span>
+                        ))}
                       </div>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-gray-900 text-sm truncate">
-                          Vegetable Stew (Large Tray)
-                        </div>
-                        <div className="text-xs text-gray-400">Batch #VO-301 · 8.0kg</div>
+                      <div className="mt-4 flex items-start gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                        {donation.pickupLocation}
                       </div>
-                    </div>
-                    <span className="bg-amber-100 text-amber-700 text-xs font-medium px-2.5 py-1 rounded-full shrink-0">
-                      Awaiting Pickup
-                    </span>
-                  </div>
-
-                  <div className="h-1.5 bg-gray-100 rounded-full mb-2 overflow-hidden">
-                    <div className="h-full bg-amber-500 rounded-full" style={{ width: '28%' }} />
-                  </div>
-                  <div className="flex justify-between text-xs mb-4">
-                    <span className="text-gray-900 font-medium">Posted</span>
-                    <span className="text-gray-400">Matched</span>
-                    <span className="text-gray-400">Pickup</span>
-                    <span className="text-gray-400">Delivered</span>
-                  </div>
-
-                  <div className="border-t border-gray-100 pt-3 flex items-center justify-between">
-                    <span className="text-xs text-gray-500">Ready at service entrance</span>
-                    <span className="text-xs text-amber-600 font-semibold">Expiring in 2h</span>
-                  </div>
-                </div>
+                    </article>
+                  );
+                })}
               </div>
+              {totalDonationPages > 1 && (
+                <nav aria-label="Donation tracking pages" className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDonationPage((value) => Math.max(1, value - 1))}
+                    disabled={currentDonationPage === 1}
+                    aria-label="Previous page"
+                    className="rounded-lg border border-emerald-100 bg-white p-2 text-slate-600 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  {Array.from({ length: totalDonationPages }, (_, index) => index + 1).map((pageNumber) => (
+                    <button
+                      key={pageNumber}
+                      type="button"
+                      onClick={() => setDonationPage(pageNumber)}
+                      aria-label={`Go to page ${pageNumber}`}
+                      aria-current={pageNumber === currentDonationPage ? "page" : undefined}
+                      className={`h-9 min-w-9 rounded-lg px-2 text-sm font-medium ${
+                        pageNumber === currentDonationPage ? "bg-emerald-700 text-white" : "border border-emerald-100 bg-white text-slate-600 hover:bg-emerald-50"
+                      }`}
+                    >
+                      {pageNumber}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setDonationPage((value) => Math.min(totalDonationPages, value + 1))}
+                    disabled={currentDonationPage === totalDonationPages}
+                    aria-label="Next page"
+                    className="rounded-lg border border-emerald-100 bg-white p-2 text-slate-600 disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </nav>
+              )}
             </div>
           </div>
         </main>

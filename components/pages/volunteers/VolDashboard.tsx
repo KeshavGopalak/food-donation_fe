@@ -1,6 +1,5 @@
 "use client";
-import { Award, Bell, Clock, LayoutGrid, LogOut, MapPin, MoreVertical, Route, Search, Soup, Star, TrendingUp, Truck, UtensilsCrossed } from "lucide-react";
-import Link from "next/link";
+import { Award, Clock, Route, Soup, Star, TrendingUp, Truck } from "lucide-react";
 import React from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -22,12 +21,13 @@ const weeklyActivity = [
 export default function VolDashboard() {
   const router = useRouter();
   const [isChecking, setIsChecking] = React.useState(true);
-  const { data: pendingPickupRequests = [] } = useQuery({
+  const {
+    data: pendingPickupRequests = [],
+    isLoading: pickupsLoading,
+    error: pickupsError,
+  } = useQuery({
     queryKey: queryKeys.donations.pendingPickup,
-    queryFn: async () => {
-      const requests = await fetchPendingPickupRequests();
-      return requests.donations || [];
-    },
+    queryFn: fetchPendingPickupRequests,
   });
 
   React.useEffect(() => {
@@ -35,10 +35,10 @@ export default function VolDashboard() {
     try {
       const user = storedUser ? JSON.parse(storedUser) : null;
       if (user?.role !== "volunteer") {
-        router.replace(user?.role === "admin" ? "/admin-dashboard" : "/userdashboard/dashboard");
+        router.replace(user?.role === "admin" ? "/admindb/dashboard" : "/userdb/dashboard");
         return;
       }
-      setIsChecking(false);
+      window.setTimeout(() => setIsChecking(false), 0);
     } catch {
       router.replace("/login");
       return;
@@ -73,7 +73,7 @@ export default function VolDashboard() {
               <div className="text-2xl font-bold text-gray-900">
                 {pendingPickupRequests.length > 0 ? pendingPickupRequests.length : 0}
               </div>
-              <div className="text-xs text-gray-400 mt-1">Total Deliveries</div>
+              <div className="text-xs text-gray-400 mt-1">Open Pickups</div>
             </div>
 
             <div className="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm shadow-sky-950/5">
@@ -184,66 +184,43 @@ export default function VolDashboard() {
               <table className="w-full">
                 <thead>
                   <tr className="text-left text-xs text-gray-400 uppercase border-y border-gray-100">
-                    <th className="px-5 py-3 font-medium">Delivery ID</th>
-                    <th className="px-5 py-3 font-medium">Pickup Point</th>
-                    <th className="px-5 py-3 font-medium">Destination</th>
-                    <th className="px-5 py-3 font-medium">Timestamp</th>
+                    <th className="px-5 py-3 font-medium">Donation</th>
+                    <th className="px-5 py-3 font-medium">Pickup Location</th>
+                    <th className="px-5 py-3 font-medium">Quantity</th>
+                    <th className="px-5 py-3 font-medium">Posted</th>
                     <th className="px-5 py-3 font-medium">Status</th>
-                    <th className="px-5 py-3 font-medium"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  <tr>
-                    <td className="px-5 py-4 text-sm font-medium text-gray-900">#VL-9283</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">Green Grove Supermarket</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">City Food Bank</td>
-                    <td className="px-5 py-4 text-sm text-gray-500">Today, 10:45 AM</td>
-                    <td className="px-5 py-4">
-                      <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-2.5 py-1 rounded-full">Completed</span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <MoreVertical className="w-4 h-4 text-gray-300 ml-auto" />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-5 py-4 text-sm font-medium text-gray-900">#VL-9284</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">Boulangerie Patisserie</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">St. Jude's Shelter</td>
-                    <td className="px-5 py-4 text-sm text-gray-500">Today, 02:15 PM</td>
-                    <td className="px-5 py-4">
-                      <span className="flex items-center gap-1.5 w-fit bg-amber-100 text-amber-700 text-xs font-medium px-2.5 py-1 rounded-full">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                        In Progress
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <MoreVertical className="w-4 h-4 text-gray-300 ml-auto" />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-5 py-4 text-sm font-medium text-gray-900">#VL-9281</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">Organic Harvest Hub</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">Elderly Care Home</td>
-                    <td className="px-5 py-4 text-sm text-gray-500">Yesterday, 04:30 PM</td>
-                    <td className="px-5 py-4">
-                      <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-2.5 py-1 rounded-full">Completed</span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <MoreVertical className="w-4 h-4 text-gray-300 ml-auto" />
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="px-5 py-4 text-sm font-medium text-gray-900">#VL-9279</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">Central Market Hall</td>
-                    <td className="px-5 py-4 text-sm text-gray-600">Community Kitchen</td>
-                    <td className="px-5 py-4 text-sm text-gray-500">Oct 24, 11:20 AM</td>
-                    <td className="px-5 py-4">
-                      <span className="bg-emerald-100 text-emerald-700 text-xs font-medium px-2.5 py-1 rounded-full">Completed</span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <MoreVertical className="w-4 h-4 text-gray-300 ml-auto" />
-                    </td>
-                  </tr>
+                  {pickupsLoading ? (
+                    <tr>
+                      <td colSpan={5} className="px-5 py-8 text-center text-sm text-gray-500">Loading open pickups...</td>
+                    </tr>
+                  ) : pickupsError ? (
+                    <tr>
+                      <td colSpan={5} role="alert" className="px-5 py-8 text-center text-sm text-rose-700">
+                        {pickupsError.message}
+                      </td>
+                    </tr>
+                  ) : pendingPickupRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-5 py-8 text-center text-sm text-gray-500">
+                        No open pickups yet. Accept a verified request to see it here.
+                      </td>
+                    </tr>
+                  ) : pendingPickupRequests.slice(0, 5).map((donation) => (
+                    <tr key={donation._id}>
+                      <td className="px-5 py-4 text-sm font-medium text-gray-900">{donation.itemName}</td>
+                      <td className="px-5 py-4 text-sm text-gray-600">{donation.pickupLocation}</td>
+                      <td className="px-5 py-4 text-sm text-gray-600">{donation.quantity}</td>
+                      <td className="px-5 py-4 text-sm text-gray-500">{new Date(donation.createdAt).toLocaleDateString()}</td>
+                      <td className="px-5 py-4">
+                        <span className="bg-amber-100 text-amber-700 text-xs font-medium px-2.5 py-1 rounded-full">
+                          {donation.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

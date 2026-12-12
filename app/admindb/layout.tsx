@@ -5,17 +5,13 @@ import {
   LogOut,
   Bell,
   ShieldCheck,
-  BarChart3
+  BarChart3,
+  ClipboardList,
 } from 'lucide-react';
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-
-const deleteLocalStorageItem = (key: string) => {
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(key);
-  }
-};
+import { authService } from "@/services/authServices";
 
 export default function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -23,11 +19,15 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
   const [isChecking, setIsChecking] = useState(true);
   const [userName, setUserName] = useState<string | null>(null);
 
-  const handleLogout = () => {
-    deleteLocalStorageItem('user');
-    deleteLocalStorageItem('authToken');
-    document.cookie = 'session_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
-    document.cookie = 'session_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
+  const handleLogout = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    try {
+      await authService.logout();
+    } catch (error) {
+      console.error("Unable to complete server logout:", error);
+    } finally {
+      router.replace("/login");
+    }
   };
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
       try {
         const parsedUser = JSON.parse(storedUser);
         if (parsedUser?.role === 'user' || parsedUser?.role === 'volunteer') {
-          router.replace(parsedUser.role === 'user' ? '/userdashboard/dashboard' : '/volunteerdashboard');
+          router.replace(parsedUser.role === 'user' ? '/userdb/dashboard' : '/volunteerdb/dashboard');
           return;
         }
         window.setTimeout(() => setUserName(parsedUser?.name ?? null), 0);
@@ -98,6 +98,14 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
             Overview
           </Link>
           <Link
+            href="/admindb/donations"
+            aria-current={pathname.startsWith('/admindb/donations') ? 'page' : undefined}
+            className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all ${pathname.startsWith('/admindb/donations') ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-950/40 ring-1 ring-indigo-300/20' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            Donation reviews
+          </Link>
+          <Link
             href="/admindb/analytics"
             aria-current={pathname.startsWith('/admindb/analytics') ? 'page' : undefined}
             className={`flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all ${pathname.startsWith('/admindb/analytics') ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-950/40 ring-1 ring-indigo-300/20' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
@@ -108,10 +116,10 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
         </nav>
 
         <div className="mt-auto flex flex-col gap-1 border-t border-white/10 pt-4">
-          <Link href="/" onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-300 text-sm hover:bg-red-400/10 transition-colors">
+          <button type="button" onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-300 text-sm hover:bg-red-400/10 transition-colors">
             <LogOut className="w-4 h-4" />
             Logout
-          </Link>
+          </button>
         </div>
       </aside>
 

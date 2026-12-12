@@ -1,4 +1,4 @@
-import { BadgeCheck, Truck } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 import BgImage from "@/public/4d25b8ac71caeaac3ebc624c453ba1c8ed833c5d.png";
 import Image from "next/image";
 import Link from "next/link";
@@ -30,7 +30,7 @@ export default function HeroSection() {
 
         <div className="flex flex-col sm:flex-row gap-4 md:gap-6 pt-4">
           <Link 
-            href="/donations"
+            href="/userdb/donations"
             className="bg-darkgreen text-white px-6 md:px-8 py-3 md:py-4 rounded-lg text-sm md:text-base font-semibold hover:bg-[#00563B] transition duration-300 w-full sm:w-auto text-center"
           >
             Start Donating

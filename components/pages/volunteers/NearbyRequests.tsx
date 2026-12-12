@@ -1,180 +1,132 @@
 "use client";
-import {
-  Bell,
-  ChevronLeft,
-  ChevronRight,
-  LayoutGrid,
-  LogOut,
-  MapPin,
-  Search,
-  UtensilsCrossed,
-} from "lucide-react";
-import Link from "next/link";
-import { AdvancedMarker, APIProvider, Map } from "@vis.gl/react-google-maps";
-import { useDonations } from "@/hooks/auth/useDonation";
-import { useState } from "react";
-import { updateDonationStatus } from "@/services/volunteerServices";
 
+import { ChevronLeft, ChevronRight, MapPin, UtensilsCrossed } from "lucide-react";
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useDonations } from "@/hooks/auth/useDonation";
+import { updateDonationStatus } from "@/services/volunteerServices";
+import { queryKeys } from "@/services/queries/queryKeys";
+import DonationMap from "./DonationMap";
 
 export default function NearbyRequests() {
-
-  const { data } = useDonations();
-  const [acceptedDonationIds, setAcceptedDonationIds] = useState<Set<string>>(
-    new Set()
-  );
+  const queryClient = useQueryClient();
+  const { data = [], isLoading, error } = useDonations();
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedDonationId, setSelectedDonationId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const requestsPerPage = 5;
-  const totalPages = Math.ceil((data?.length ?? 0) / requestsPerPage);
+  const totalPages = Math.ceil(data.length / requestsPerPage);
   const page = Math.min(currentPage, Math.max(totalPages, 1));
-  const visibleRequests = data?.slice(
-    (page - 1) * requestsPerPage,
-    page * requestsPerPage
-  );
+  const visibleRequests = data.slice((page - 1) * requestsPerPage, page * requestsPerPage);
+  const statusMutation = useMutation({
+    mutationFn: ({ donationId, status }: { donationId: string; status: string }) =>
+      updateDonationStatus(donationId, status),
+    onSuccess: async () => {
+      setActionError(null);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.donations.all });
+    },
+    onError: (mutationError: Error) => setActionError(mutationError.message),
+  });
 
-  const handleAccept = async (donationId: string) => {
-    setAcceptedDonationIds((ids) => new Set(ids).add(donationId));
-
-    const updated = await updateDonationStatus(donationId, "Pending Pickup");
-    if (!updated) {
-      setAcceptedDonationIds((ids) => {
-        const nextIds = new Set(ids);
-        nextIds.delete(donationId);
-        return nextIds;
-      });
-    }
-  };
-
- 
-  const position = { lat: 53.54992, lng: 10.00678 };
   return (
-    <div className="min-h-screen bg-sky-50/60 flex font-sans text-slate-900">
-      
+    <main className="flex min-h-[calc(100vh-4rem)] flex-1 flex-col bg-sky-50/60 lg:flex-row">
+      <section className="flex w-full shrink-0 flex-col border-r border-sky-100 bg-white lg:w-[26rem]">
+        <div className="border-b border-sky-100 px-5 py-5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <MapPin className="h-4 w-4 text-cyan-700" />
+            Verified pickup requests
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Accept a pickup, then confirm delivery at the shelter.</p>
+        </div>
 
-      {/* Main column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        
+        <div className="flex-1 overflow-y-auto p-4">
+          {isLoading && <p className="p-4 text-sm text-slate-500">Loading verified donations…</p>}
+          {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error.message}</p>}
+          {actionError && <p role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{actionError}</p>}
+          {!isLoading && !error && data.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-sky-200 p-6 text-center">
+              <UtensilsCrossed className="mx-auto h-6 w-6 text-cyan-700" />
+              <p className="mt-3 text-sm font-semibold text-slate-800">All caught up</p>
+              <p className="mt-1 text-xs text-slate-500">New requests appear here after an admin verifies them.</p>
+            </div>
+          )}
 
-        {/* Content */}
-        <main className="flex-1 flex min-h-0">
-          {/* Requests list */}
-          <div className="w-full lg:w-95 shrink-0 border-r border-sky-100 bg-white/90 flex flex-col overflow-y-auto">
-            <div className="p-5">
-              <div className="flex items-center gap-2 mb-5">
-                <button className="px-3 py-1.5 rounded-xl bg-cyan-500 text-sky-950 text-xs font-semibold shadow-sm shadow-cyan-950/15">
-                  All Requests
-                </button>
-                <button className="px-3 py-1.5 rounded-xl text-gray-500 text-xs font-semibold hover:bg-sky-50 transition-colors">
-                  Urgent Only
-                </button>
-                <button className="px-3 py-1.5 rounded-xl text-gray-500 text-xs font-semibold hover:bg-sky-50 transition-colors">
-                  Distance
-                </button>
-              </div>
+          <div className="flex flex-col gap-3">
+            {visibleRequests.map((donation) => {
+              const isAssigned = donation.status === "Pending Pickup";
+              const nextStatus = isAssigned ? "Completed" : "Pending Pickup";
+              const actionLabel = isAssigned ? "Confirm delivered to shelter" : "Accept pickup";
+              const isPending = statusMutation.isPending && statusMutation.variables?.donationId === donation._id;
 
-              <div className="flex flex-col gap-4">
-                {visibleRequests?.map((r) => {
-                  const isAccepted =
-                    r.status !== "Available" || acceptedDonationIds.has(r._id);
-
-                  return (
-                  <div
-                    key={r._id}
-                    className="bg-white rounded-2xl border border-sky-100 p-4 shadow-sm shadow-sky-950/5"
+              return (
+                <article
+                  key={donation._id}
+                  className={`rounded-2xl border bg-white p-4 shadow-sm transition-colors ${
+                    selectedDonationId === donation._id ? "border-cyan-400 ring-2 ring-cyan-100" : "border-sky-100"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDonationId(donation._id)}
+                    className="w-full text-left"
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-9 h-9 shrink-0 rounded-lg bg-linear-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-xs font-semibold">
-                          {r.donorName.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="text-sm font-semibold text-gray-900">
-                          {r.donorName}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-slate-900">{donation.itemName}</div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {donation.quantity} · {donation.foodType}
                         </div>
                       </div>
-                      <div className="text-xs text-gray-400">
-                        {new Date(r.createdAt).toLocaleString()}
-                      </div>
-                    </div>
-                    <div className="font-semibold text-gray-900 text-sm mb-0.5">
-                      {r.itemName} - {r.quantity} ({r.foodType})
-                    </div>
-                    <div className="text-xs text-gray-400 mb-1">
-                      Pickup Location: {r.pickupLocation}
-                    </div>
-                    <div className="text-xs text-gray-400 mb-4">{r.description}</div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleAccept(r._id)}
-                        disabled={isAccepted}
-                        className={`flex-1 text-sm font-semibold py-2 rounded-xl transition-colors ${
-                          isAccepted
-                            ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                            : "bg-cyan-500 text-sky-950 hover:bg-cyan-400"
-                        }`}
-                      >
-                        {isAccepted ? "Request Accepted" : "Accept Request"}
-                      </button>
-                      <span className="w-9 h-9 shrink-0 rounded-xl border border-sky-100 bg-sky-50 flex items-center justify-center text-sky-700 text-sm font-semibold">
-                        A
+                      <span className="shrink-0 rounded-full bg-cyan-50 px-2.5 py-1 text-[11px] font-semibold text-cyan-800">
+                        {donation.status}
                       </span>
                     </div>
-                  </div>
-                  );
-                })}
-              </div>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-6">
-                  {page > 1 && (
-                    <button
-                      onClick={() => setCurrentPage(page - 1)}
-                      aria-label="Previous page"
-                      className="w-8 h-8 rounded-xl border border-sky-100 text-gray-500 flex items-center justify-center hover:bg-sky-50 transition-colors"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                  )}
-
-                  {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                    (pageNumber) => (
-                      <button
-                        key={pageNumber}
-                        onClick={() => setCurrentPage(pageNumber)}
-                        aria-label={`Go to page ${pageNumber}`}
-                        aria-current={pageNumber === page ? "page" : undefined}
-                        className={`w-8 h-8 rounded-lg text-sm font-semibold transition-colors ${
-                          pageNumber === page
-                            ? "bg-cyan-500 text-sky-950"
-                            : "border border-sky-100 text-gray-500 hover:bg-sky-50"
-                        }`}
-                      >
-                        {pageNumber}
-                      </button>
-                    )
-                  )}
-
-                  {page < totalPages && (
-                    <button
-                      onClick={() => setCurrentPage(page + 1)}
-                      aria-label="Next page"
-                      className="w-8 h-8 rounded-xl border border-sky-100 text-gray-500 flex items-center justify-center hover:bg-sky-50 transition-colors"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+                    <div className="mt-3 flex items-start gap-2 text-xs text-slate-500">
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-700" />
+                      <span>{donation.pickupLocation}</span>
+                    </div>
+                    <p className="mt-2 text-xs text-slate-500">{donation.description}</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => statusMutation.mutate({ donationId: donation._id, status: nextStatus })}
+                    disabled={statusMutation.isPending}
+                    className="mt-4 w-full rounded-xl bg-cyan-700 px-3 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {isPending ? "Updating…" : actionLabel}
+                  </button>
+                </article>
+              );
+            })}
           </div>
 
-          {/* Map */}
-          {/* <RequestsMap /> */}
-          <APIProvider apiKey={""}>
-            <Map defaultCenter={position} defaultZoom={10} mapId="DEMO_MAP_ID">
-              <AdvancedMarker position={position} />
-            </Map>
-          </APIProvider>
-        </main>
-      </div>
-    </div>
+          {totalPages > 1 && (
+            <div className="mt-5 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((value) => Math.max(1, value - 1))}
+                disabled={page === 1}
+                aria-label="Previous page"
+                className="rounded-lg border border-sky-100 p-2 text-slate-600 disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="text-xs text-slate-500">Page {page} of {totalPages}</span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((value) => Math.min(totalPages, value + 1))}
+                disabled={page === totalPages}
+                aria-label="Next page"
+                className="rounded-lg border border-sky-100 p-2 text-slate-600 disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <DonationMap donations={data} selectedDonationId={selectedDonationId} onSelect={setSelectedDonationId} />
+    </main>
   );
 }

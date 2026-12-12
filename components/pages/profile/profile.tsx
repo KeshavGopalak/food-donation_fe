@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { BadgeCheck, Bell, Briefcase, Building2, Calendar, ChartColumn, CircleAlert, Eye, HelpCircle, ImagePlus, LayoutGrid, LogOut, Mail, MessageSquare, Pencil, Plus, Search, Soup, Table2, TrendingUp, Truck, UtensilsCrossed, X } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { getDonationsByDonor } from "@/services/volunteerServices";
 import type { BackendDonation } from "@/types/volunteerTypes";
-import { updateProfile } from "@/services/authServices";
+import { authService, updateProfile } from "@/services/authServices";
 import type { EditableField, StoredUser } from "@/types/profileTypes";
 import { displayRole, formatDate, initials } from "@/services/profileServices";
 
@@ -14,6 +15,7 @@ import { displayRole, formatDate, initials } from "@/services/profileServices";
 
 
 export default function Profile() {
+  const router = useRouter();
   const [user, setUser] = useState<StoredUser | null>(null);
   const [donations, setDonations] = useState<BackendDonation[]>([]);
   const [loadingDonations, setLoadingDonations] = useState(true);
@@ -57,12 +59,27 @@ export default function Profile() {
     }
   }, []);
 
-  const activeDonations = useMemo(() => donations.filter((donation) => ["Available", "Pending Pickup"].includes(donation.status)), [donations]);
+  const activeDonations = useMemo(() => donations.filter((donation) => ["Available", "Verified", "Pending Pickup"].includes(donation.status)), [donations]);
   const pickupLocations = useMemo(() => new Set(donations.map((donation) => donation.pickupLocation)).size, [donations]);
   const fieldLabel = selectedField === "name" ? "full name" : selectedField === "email" ? "email address" : "profile picture";
   const valueMatches = selectedField === "avatar" ? avatarData !== null : draftValue.trim() !== "" && draftValue.trim() === verificationValue.trim();
   const userName = user?.name || "User";
   const userEmail = user?.email || "No email saved";
+  const userRole = user?.role?.toLowerCase();
+  const isAdmin = userRole === "admin";
+  const isVolunteer = userRole === "volunteer";
+  const dashboardHref = isAdmin ? "/admindb/dashboard" : isVolunteer ? "/volunteerdb/dashboard" : "/userdb/dashboard";
+  const secondaryHref = isAdmin
+    ? "/admindb/analytics"
+    : isVolunteer
+      ? "/volunteerdb/nearby-requests"
+      : "/userdb/donations";
+  const secondaryLabel = isAdmin ? "Analytics" : isVolunteer ? "Nearby requests" : "Donations";
+  const profileTheme = isAdmin
+    ? { sidebar: "bg-slate-950", accent: "bg-indigo-600", muted: "text-indigo-300", hover: "hover:bg-indigo-900" }
+    : isVolunteer
+      ? { sidebar: "bg-sky-950", accent: "bg-cyan-500", muted: "text-cyan-200", hover: "hover:bg-sky-900" }
+      : { sidebar: "bg-emerald-950", accent: "bg-emerald-600", muted: "text-emerald-300", hover: "hover:bg-emerald-900" };
   const avatarSrc = user?.avatarUrl ? `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"}${user.avatarUrl}` : null;
 
   const openEditModal = () => {
@@ -141,41 +158,50 @@ export default function Profile() {
       })
       .finally(() => setIsSaving(false));
   };
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } catch (error) {
+      console.error("Unable to complete server logout:", error);
+    } finally {
+      router.replace("/login");
+    }
+  };
   return(
-     <div className="min-h-screen bg-gray-50 flex font-sans text-gray-900">
+     <div className={`min-h-screen ${isAdmin ? "bg-indigo-50/50" : isVolunteer ? "bg-sky-50/60" : "bg-gray-50"} flex font-sans text-gray-900`}>
       <input ref={avatarInputRef} id="profile-avatar-upload" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={handleAvatarFile} />
       {/* Sidebar */}
-      <aside className="w-60 bg-emerald-950 shrink-0 flex flex-col p-4">
+      <aside className={`w-60 ${profileTheme.sidebar} shrink-0 flex flex-col p-4`}>
         <div className="flex items-center gap-3 px-2 py-3 mb-8">
-          <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center shrink-0">
+          <div className={`w-9 h-9 rounded-lg ${profileTheme.accent} flex items-center justify-center shrink-0`}>
             <UtensilsCrossed className="w-5 h-5 text-white" />
           </div>
           <div className="leading-tight">
-            <div className="text-white font-semibold text-sm">Vitality Hub</div>
-            <div className="text-emerald-300 text-xs">Logistics Panel</div>
+            <div className="text-white font-semibold text-sm">{isAdmin ? "Admin Workspace" : isVolunteer ? "Volunteer Profile" : "Donor Workspace"}</div>
+            <div className={`${profileTheme.muted} text-xs`}>Account settings</div>
           </div>
         </div>
 
         <nav className="flex flex-col gap-1">
           <Link
-            href="/userdashboard/dashboard"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-emerald-300 text-sm font-medium hover:bg-emerald-900 transition-colors"
+            href={dashboardHref}
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg ${profileTheme.muted} text-sm font-medium ${profileTheme.hover} transition-colors`}
           >
             <LayoutGrid className="w-4 h-4" />
-            Overview
+            {isAdmin ? "Dashboard" : isVolunteer ? "Volunteer overview" : "Overview"}
           </Link>
           <Link
-            href="/userdashboard/donations"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-emerald-300 text-sm font-medium hover:bg-emerald-900 transition-colors"
+            href={secondaryHref}
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg ${profileTheme.muted} text-sm font-medium ${profileTheme.hover} transition-colors`}
           >
             <Table2 className="w-4 h-4" />
-            Donations
+            {secondaryLabel}
           </Link>
         </nav>
 
-        <div className="mt-auto flex flex-col gap-1">
+        {!isAdmin && !isVolunteer && <div className="mt-auto flex flex-col gap-1">
           
-          <Link href="/donations" className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold mb-4 hover:bg-emerald-700 transition-colors">
+          <Link href="/userdb/donations" className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold mb-4 hover:bg-emerald-700 transition-colors">
             <Plus className="w-4 h-4" />
             New Donation
           </Link>
@@ -183,11 +209,15 @@ export default function Profile() {
             <HelpCircle className="w-4 h-4" />
             Help Center
           </a>
-          <a href="#" className="flex items-center gap-3 px-3 py-2 text-red-400 text-sm">
-            <LogOut className="w-4 h-4" />
-            Logout
-          </a>
-        </div>
+        </div>}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className={`mt-auto flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-red-300 ${profileTheme.hover} transition-colors`}
+        >
+          <LogOut className="w-4 h-4" />
+          Logout
+        </button>
       </aside>
 
       {/* Main column */}
@@ -236,7 +266,11 @@ export default function Profile() {
                   <h2 className="text-xl font-semibold text-gray-900">{userName}</h2>
                   <span className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full ${user?.verified ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600"}`}>
                     <BadgeCheck className="w-3 h-3" />
-                    {user?.verified ? "Verified Donor" : "Unverified Donor"}
+                    {isAdmin
+                      ? "Administrator"
+                      : isVolunteer
+                        ? user?.verified ? "Verified Volunteer" : "Volunteer"
+                        : user?.verified ? "Verified Donor" : "Unverified Donor"}
                   </span>
                 </div>
 
@@ -251,7 +285,7 @@ export default function Profile() {
                   <div className="flex items-center gap-2">
                     <Building2 className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                     <div className="leading-tight">
-                      <div className="text-[10px] text-gray-400 font-semibold uppercase tracking-wide">Organization</div>
+                      <div className="text-[10px] text-gray-400 font-semibold uppercase tracking-wide">Account status</div>
                       <div className="text-sm text-gray-700 font-medium">{user?.status ? displayRole(user.status) : "Active account"}</div>
                     </div>
                   </div>
@@ -332,8 +366,8 @@ export default function Profile() {
             <div className="lg:col-span-2">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base font-semibold text-gray-900">Active Donations</h3>
-                <Link href="/userdashboard/donations" className="text-sm text-emerald-600 font-medium hover:underline">
-                  View all donations
+                <Link href={secondaryHref} className="text-sm text-emerald-600 font-medium hover:underline">
+                  {isAdmin ? "View analytics" : isVolunteer ? "View pickup requests" : "View all donations"}
                 </Link>
               </div>
 
@@ -361,13 +395,16 @@ export default function Profile() {
                   </div>
 
                   <div className="h-1.5 bg-gray-100 rounded-full mb-2 overflow-hidden">
-                    <div className={`h-full rounded-full ${donation.status === "Pending Pickup" ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: donation.status === "Pending Pickup" ? "45%" : "20%" }} />
+                    <div
+                      className="h-full rounded-full bg-emerald-500"
+                      style={{ width: donation.status === "Pending Pickup" ? "75%" : donation.status === "Verified" ? "50%" : "25%" }}
+                    />
                   </div>
                   <div className="flex justify-between text-xs mb-4">
                     <span className="text-gray-900 font-medium">Posted</span>
-                    <span className="text-gray-900 font-medium">Matched</span>
-                    <span className="text-gray-400">Pickup</span>
-                    <span className="text-gray-400">Delivered</span>
+                    <span className={donation.status !== "Available" ? "font-medium text-gray-900" : "text-gray-400"}>Admin verified</span>
+                    <span className={donation.status === "Pending Pickup" ? "font-medium text-gray-900" : "text-gray-400"}>Volunteer accepted</span>
+                    <span className="text-gray-400">At shelter</span>
                   </div>
 
                   <div className="border-t border-gray-100 pt-3 flex items-center justify-between">
