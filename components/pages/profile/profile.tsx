@@ -9,6 +9,7 @@ import type { BackendDonation } from "@/types/volunteerTypes";
 import { authService, updateProfile } from "@/services/authServices";
 import type { EditableField, StoredUser } from "@/types/profileTypes";
 import { displayRole, formatDate, initials } from "@/services/profileServices";
+import { API_BASE_URL } from "@/api/config";
 
 
 
@@ -80,7 +81,7 @@ export default function Profile() {
     : isVolunteer
       ? { sidebar: "bg-sky-950", accent: "bg-cyan-500", muted: "text-cyan-200", hover: "hover:bg-sky-900" }
       : { sidebar: "bg-emerald-950", accent: "bg-emerald-600", muted: "text-emerald-300", hover: "hover:bg-emerald-900" };
-  const avatarSrc = user?.avatarUrl ? `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"}${user.avatarUrl}` : null;
+  const avatarSrc = user?.avatarUrl ? `${API_BASE_URL}${user.avatarUrl}` : null;
 
   const openEditModal = () => {
     setSelectedField("name");

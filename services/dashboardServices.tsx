@@ -1,6 +1,5 @@
 import { NearbyDonation } from "@/types/dashboardTypes";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+import { API_BASE_URL, getAuthHeaders } from "@/api/config";
 
 export interface DonationPayload {
   foodType: string;
@@ -20,17 +19,17 @@ export interface PickupLocationSuggestion {
 
 // --- API Helper Functions ---
 export const fetchNearbyDonations = async (): Promise<NearbyDonation[]> => {
-  const response = await fetch(`${API_URL}/api/donations/nearby`);
+  const response = await fetch(`${API_BASE_URL}/api/donations/nearby`);
   if (!response.ok) throw new Error("Failed to fetch nearby food");
   const data = await response.json();
   return data.donations || [];
 };
 export const createDonation = async (payload: DonationPayload) => {
-  const response = await fetch(`${API_URL}/api/donations/create`, {
+  const response = await fetch(`${API_BASE_URL}/api/donations/create`, {
     method: "POST",
-    headers: {
+    headers: getAuthHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     credentials: "include",
     body: JSON.stringify(payload),
   });
@@ -48,7 +47,7 @@ export const suggestPickupLocations = async (
   signal?: AbortSignal,
 ): Promise<PickupLocationSuggestion[]> => {
   const params = new URLSearchParams({ q: query });
-  const response = await fetch(`${API_URL}/api/donations/locations/suggest?${params}`, { signal });
+  const response = await fetch(`${API_BASE_URL}/api/donations/locations/suggest?${params}`, { signal });
   if (!response.ok) {
     const data = await response.json();
     throw new Error(data.message || "Unable to check this location");
@@ -58,14 +57,14 @@ export const suggestPickupLocations = async (
 };
 
 export const getDonationCount = async (): Promise<number> => {
-  const response = await fetch(`${API_URL}/api/donations/count`);
+  const response = await fetch(`${API_BASE_URL}/api/donations/count`);
   if (!response.ok) throw new Error("Failed to fetch donation count");
   const data = await response.json();
   return data.count || 0;
 }
 
 export const getDatabaseMessage = async (): Promise<string> => {
-  const response = await fetch(`${API_URL}/api/database`);
+  const response = await fetch(`${API_BASE_URL}/api/database`);
   if (!response.ok) throw new Error("Failed to load database status");
   const data = await response.json();
   return data?.message || "No message";

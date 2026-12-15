@@ -7,6 +7,18 @@ import type { BackendDonation } from "@/types/volunteerTypes";
 const TILE_SIZE = 256;
 const INITIAL_ZOOM = 12;
 
+function isValidCoordinate(coordinates?: { lat: number; lng: number }) {
+  return Boolean(
+    coordinates &&
+    Number.isFinite(coordinates.lat) &&
+    Number.isFinite(coordinates.lng) &&
+    coordinates.lat >= -85.0511 &&
+    coordinates.lat <= 85.0511 &&
+    coordinates.lng >= -180 &&
+    coordinates.lng <= 180,
+  );
+}
+
 function worldPoint(lat: number, lng: number, zoom: number) {
   const scale = TILE_SIZE * 2 ** zoom;
   const safeLat = Math.max(-85.0511, Math.min(85.0511, lat));
@@ -31,7 +43,7 @@ export default function DonationMap({
   const [zoom, setZoom] = useState(INITIAL_ZOOM);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const locations = useMemo(
-    () => donations.filter((donation) => donation.pickupCoordinates),
+    () => donations.filter((donation) => isValidCoordinate(donation.pickupCoordinates)),
     [donations],
   );
   const selected = locations.find((donation) => donation._id === selectedDonationId) ?? locations[0];
@@ -73,7 +85,7 @@ export default function DonationMap({
     const spanY = Math.max(maxY - minY, 1 / TILE_SIZE);
     const availableWidth = Math.max(size.width - 144, TILE_SIZE);
     const availableHeight = Math.max(size.height - 144, TILE_SIZE);
-    const fitZoom = Math.floor(Math.log2(Math.min(availableWidth / (spanX * TILE_SIZE), availableHeight / (spanY * TILE_SIZE))));
+    const fitZoom = Math.floor(Math.log2(Math.min(availableWidth / spanX, availableHeight / spanY)));
     const nextZoom = Math.max(0, Math.min(18, fitZoom));
     const scale = TILE_SIZE * 2 ** nextZoom;
     const midpointX = (minX + maxX) / 2 * 2 ** nextZoom;

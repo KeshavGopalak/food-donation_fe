@@ -1,7 +1,6 @@
 import { LoginPayload, LoginResponse, RegisterPayload, RegisterResponse } from "@/types/authTypes";
 import api from "@/api/axios";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+import { API_BASE_URL, getAuthHeaders } from "@/api/config";
 
 export const authService = {
   /**
@@ -43,7 +42,7 @@ export const authService = {
 export async function updateProfile(profile: { name?: string; email?: string; avatar?: string }) {
   const response = await fetch(`${API_BASE_URL}/api/auth/profile`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify(profile),
   });

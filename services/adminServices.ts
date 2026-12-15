@@ -1,4 +1,4 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+import { API_BASE_URL, getAuthHeaders } from "@/api/config";
 
 export interface BackendAdminUser {
   _id: string;
@@ -31,9 +31,9 @@ export interface DonationHistoryItem {
 export async function getAllAdminUsers(): Promise<BackendAdminUser[]> {
   const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
     method: "GET",
-    headers: {
+    headers: getAuthHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     credentials: "include",
   });
 
@@ -49,9 +49,9 @@ export async function getAllAdminUsers(): Promise<BackendAdminUser[]> {
 export async function getDonationsByDonor(donorId: string): Promise<DonationHistoryItem[]> {
   const response = await fetch(`${API_BASE_URL}/api/donations/donor/${donorId}`, {
     method: "GET",
-    headers: {
+    headers: getAuthHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     credentials: "include",
   });
 
@@ -67,7 +67,7 @@ export async function getDonationsByDonor(donorId: string): Promise<DonationHist
 export async function getAllAdminDonations(): Promise<DonationHistoryItem[]> {
   const response = await fetch(`${API_BASE_URL}/api/donations/all`, {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
   });
 
@@ -92,9 +92,9 @@ export interface CreateAdminUserPayload {
 export async function createAdminUser(payload: CreateAdminUserPayload): Promise<BackendAdminUser> {
   const response = await fetch(`${API_BASE_URL}/api/admin/users`, {
     method: "POST",
-    headers: {
+    headers: getAuthHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     credentials: "include",
     body: JSON.stringify(payload),
   });
@@ -114,9 +114,9 @@ export async function updateAdminUser(
 ): Promise<BackendAdminUser> {
   const response = await fetch(`${API_BASE_URL}/api/admin/users/${userId}`, {
     method: "PATCH",
-    headers: {
+    headers: getAuthHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     credentials: "include",
     body: JSON.stringify(payload),
   });

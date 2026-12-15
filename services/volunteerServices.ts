@@ -1,13 +1,13 @@
 import { BackendDonation } from "@/types/volunteerTypes";
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+import { API_BASE_URL, getAuthHeaders } from "@/api/config";
 
 
 export async function getDonations(): Promise<BackendDonation[]> {
   const response = await fetch(`${API_BASE_URL}/api/donations/all`, {
     method: "GET",
-    headers: {
+    headers: getAuthHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     credentials: "include",
   });
 
@@ -23,7 +23,7 @@ export async function getDonations(): Promise<BackendDonation[]> {
 export async function getDonationsByDonor(donorId: string): Promise<BackendDonation[]> {
   const response = await fetch(`${API_BASE_URL}/api/donations/donor/${donorId}`, {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
   });
 
@@ -39,7 +39,7 @@ export async function getDonationsByDonor(donorId: string): Promise<BackendDonat
 export const updateDonationStatus = async (donationId: string, status: string) => {
   const response = await fetch(`${API_BASE_URL}/api/donations/${donationId}/status`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     credentials: "include",
     body: JSON.stringify({ status }),
   });
@@ -54,6 +54,7 @@ export const updateDonationStatus = async (donationId: string, status: string) =
 export const fetchPendingPickupRequests = async (): Promise<BackendDonation[]> => {
   const response = await fetch(`${API_BASE_URL}/api/donations/search/status/Pending%20Pickup`, {
     credentials: "include",
+    headers: getAuthHeaders(),
   });
   if (!response.ok) throw new Error("Failed to fetch pending pickup requests");
   const data = await response.json() as { donations?: BackendDonation[] };
